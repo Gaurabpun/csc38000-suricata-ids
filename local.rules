@@ -1,2 +1,2 @@
-# Add the custom HTTP detection rule here.
-# The first demo rule should alert when the request URI contains /group-g-test.
+# Alert when an HTTP request URI contains /ids-demo.
+alert http any any -> 127.0.0.1 8080 (msg:"IDS demo request detected"; flow:established,to_server; http.uri; content:"/ids-demo"; sid:1000001; rev:1;)
