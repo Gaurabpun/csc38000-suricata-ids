@@ -1,10 +1,12 @@
 # Live demo checklist
 
-On the Ubuntu VM, start the local HTTP server and Suricata. Open the alert log before sending requests.
+From the Kali VM, send baseline and attack requests through the Suricata sensor to the target server 192.168.122.250 and verify alerts in EveBox.
 
 | Request path | Expected server response | Expected custom alert |
 | --- | --- | --- |
-| `/normal` | Normal demo page | None |
-| `/ids-demo` | Group G test page | IDS demo request detected |
+| `GET /` | `200 OK` (Home page) | None |
+| `GET /?id=1%20UNION%20SELECT%201` | `200 OK` (Home page) | Possible SQL Injection (`1000381`) |
+| `GET /robots.txt` (`Nikto` UA) | `200 OK` or `404 Not Found` | Web scanner recon alert (sets `csc380.webrecon` `xbit`) |
+| `GET /.git/config` | `404 Not Found` (or config file) | Sensitive Git Configuration Requested (`1000393`) + Sequence B Complete (`1000401`) |
 
-Show the rule, send both requests, and point out the alert message and rule ID `1000001`. Record the actual results after the rehearsal.
+Show the custom rules, send all four requests, and point out the alert messages and SIDs (1000381, 1000393) in EveBox.
