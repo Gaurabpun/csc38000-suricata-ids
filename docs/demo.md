@@ -9,4 +9,4 @@ From the Kali VM, send baseline and attack requests through the Suricata sensor 
 | `GET /?q=%3Cscript%3Ealert(1)%3C/script%3E` | `200 OK` or `404 Not Found` | Web scanner recon alert (sets `csc380.webrecon` `xbit`) |
 | `GET /?file=/etc/passwd` | `200 OK` (or config file) | Possible Local File Inclusion (`1000385`) |
 
-Show the custom rules, send all four requests, and point out the alert messages and SIDs (1000381, 1000393) in EveBox.
+Show the custom rules, send all four requests, and point out the alert messages and SIDs Ex: (1000381, 1000385) in EveBox.
