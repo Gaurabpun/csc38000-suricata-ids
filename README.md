@@ -2,88 +2,174 @@
 
 **CSC 38000 Computer Security · Group G · The City College of New York**
 
-This project uses a Suricata sensor on Ubuntu to monitor traffic in a private lab. Suricata applies custom signatures to the traffic it receives and records an alert when an alerting rule matches. The demo compares a normal HTTP request with traffic that matches a signature, then uses the alert message and signature ID (SID) to connect the result to the rule.
+This project builds a signature-based intrusion detection system with Suricata on Linux. Three virtual machines run on a private KVM/libvirt network: a Kali attacker, an Ubuntu sensor running Suricata, and an Ubuntu target web server. All traffic between Kali and the target is routed through the sensor in both directions, where Suricata inspects it against the Emerging Threats Open ruleset and our own `local.rules`. Suricata runs in IDS mode: it records alerts and never blocks traffic. EveBox displays the alerts.
 
 ## What the lab demonstrates
 
-- **Passive monitoring.** The client sends HTTP requests to the lab web server, and Suricata inspects the traffic visible to its capture interface.
-- **Custom detection.** The rules cover individual events and sequences of related requests.
-- **Alert review.** Compare the timestamp, message, and SID in EveBox, which reads Suricata’s EVE event log.
+- **Inline, symmetric visibility.** Requests and responses both pass through the sensor, so Suricata sees full TCP sessions and parses HTTP, which rules with `flow:established` require.
+- **Custom signature detection.** Our 10 rules detect SQL injection, XSS, directory traversal, command injection, local file inclusion, `.env` file access and ICMP probes.
+- **Alert review.** Each alert in EveBox shows a message and signature ID (SID) that maps back to a rule.
 
-## Before you start
+## Lab environment
 
-| Component | Role in the lab |
-| --- | --- |
-| Ubuntu VM with Suricata | Captures lab traffic and loads the custom rules. |
-| Kali VM | Sends controlled requests to the web server. |
-| Private lab network | Connects the client and server and provides traffic visibility to the sensor. |
-| HTTP web server | Nginx serves the [lab homepage](site/index.html) at `192.168.122.250:80`. |
-| EveBox | Runs on the Ubuntu VM and displays events from the sensor’s `eve.json` log. |
+| VM | IP | Role |
+| --- | --- | --- |
+| Kali-Attacker | `192.168.122.12` | Sends controlled HTTP and ICMP test traffic (curl, ping). |
+| Suricata-Sensor (Ubuntu) | `192.168.122.57` | Routes Kali ⇄ target traffic, runs Suricata on `enp1s0` and EveBox. |
+| Target-Web (Ubuntu Server) | `192.168.122.250` | Nginx serves the web page on HTTP port 80. |
+
+- All three VMs share the libvirt `default` network (`192.168.122.0/24`), with DHCP reservations so their addresses never change.
+- Group members reach Kali and EveBox remotely through Tailscale. Tailscale is only for access; attack traffic always uses the `192.168.122.x` addresses.
+
+```
+Kali (.12)  ⇄  Suricata sensor (.57)  ⇄  Target (.250)
+                     │
+               eve.json → EveBox
+```
 
 ## Lab setup
 
-1. Clone the project and open the repository directory.
+### 1. Clone the repository
 
-   ```bash
-   git clone https://github.com/Gaurabpun/csc38000-suricata-ids.git
-   cd csc38000-suricata-ids
-   ```
+```bash
+git clone https://github.com/Gaurabpun/csc38000-suricata-ids.git
+cd csc38000-suricata-ids
+```
 
-2. Serve `site/index.html` from Nginx on the private lab web server at `192.168.122.250:80`.
-3. On Ubuntu, configure Suricata to capture the lab traffic with AF_PACKET. Load [local.rules](local.rules) and validate the Suricata configuration before running the demo.
-4. Verify that EveBox displays events from `/var/log/suricata/eve.json` on the Ubuntu sensor. The capture interface and EveBox configuration are managed in the lab.
+### 2. Reserve the VM addresses (KVM host)
+
+```bash
+sudo virsh net-update default add ip-dhcp-host "<host mac='52:54:00:db:60:57' name='target-web' ip='192.168.122.250'/>" --live --config
+sudo virsh net-update default add ip-dhcp-host "<host mac='52:54:00:83:a4:02' name='kali-attacker' ip='192.168.122.12'/>" --live --config
+sudo virsh net-update default add ip-dhcp-host "<host mac='52:54:00:16:06:ab' name='suricata-sensor' ip='192.168.122.57'/>" --live --config
+```
+
+### 3. Route traffic through the sensor
+
+On the **sensor**, enable forwarding and stop ICMP redirects, which would tell Kali to bypass the sensor:
+
+```bash
+echo -e "net.ipv4.ip_forward=1\nnet.ipv4.conf.all.send_redirects=0\nnet.ipv4.conf.enp1s0.send_redirects=0" | sudo tee /etc/sysctl.d/99-suricata-routing.conf
+sudo sysctl --system
+```
+
+On **Kali**, send traffic for the target through the sensor:
+
+```bash
+sudo nmcli connection modify "Wired connection 1" +ipv4.routes "192.168.122.250/32 192.168.122.57"
+sudo nmcli connection up "Wired connection 1"
+```
+
+On the **target**, send replies to Kali back through the sensor by adding this under `enp1s0` in its Netplan file, then running `sudo netplan apply`:
+
+```yaml
+routes:
+  - to: 192.168.122.12/32
+    via: 192.168.122.57
+```
+
+Verify both directions:
+
+```bash
+traceroute 192.168.122.250        # on Kali: hop 1 is 192.168.122.57
+ip route get 192.168.122.12       # on the target: "via 192.168.122.57"
+```
+
+### 4. Load and validate the rules (sensor)
+
+ET Open is installed with `suricata-update`. Copy our rules next to it:
+
+```bash
+sudo suricata-update
+sudo cp local.rules /var/lib/suricata/rules/local.rules
+```
+
+`/etc/suricata/suricata.yaml` should capture on `enp1s0` with AF_PACKET and list both rule files:
+
+```yaml
+rule-files:
+  - suricata.rules
+  - /var/lib/suricata/rules/local.rules
+```
+
+Validate, then restart:
+
+```bash
+sudo suricata -T -c /etc/suricata/suricata.yaml -v
+sudo systemctl restart suricata
+```
+
+### 5. Check EveBox
+
+EveBox runs on the sensor and reads `/var/log/suricata/eve.json`. Open it in a browser and confirm new events appear.
 
 ## Running the demo
 
-The [live demo checklist](docs/demo.md) contains the rehearsal notes. The results below come from the final presentation.
+Archive old alerts in EveBox first, then run these from Kali. The [demo checklist](docs/demo.md) has the rehearsal notes.
 
-1. Open the baseline page from the test client. Confirm that the server responds and check for new alerts from the demo rule.
-2. Run the team's matching test case in the private lab. Check the alert message and SID against `local.rules`.
-3. Record the actual HTTP response, timestamp, and SID for each test. A server response and a Suricata alert are separate observations.
-4. After the demo, stop the lab services you started and keep the evidence you need for the presentation.
+| Test | Command | Expected alert |
+| --- | --- | --- |
+| Baseline | `curl -i "http://192.168.122.250/"` | None (logged as an HTTP event only) |
+| SQL injection | `curl -i "http://192.168.122.250/?id=1%20UNION%20SELECT%201"` | 1000381 |
+| XSS | `curl -i "http://192.168.122.250/?q=%3Cscript%3Ealert(1)%3C/script%3E"` | 1000382 |
+| Local file inclusion | `curl -i "http://192.168.122.250/?file=/etc/passwd"` | 1000385 |
+
+ET rules may raise extra alerts alongside ours; our SIDs start with `1000`, ET's with `20`.
+
+### Results from the final presentation
 
 | Test case | Observed result |
 | --- | --- |
-| Normal homepage request | The server responded and EveBox showed no alert for the request. |
-| HTTP request matching the SQL injection signature | Nginx returned HTTP 404. EveBox showed **Possible SQL Injection** (SID `1000381`). |
-| HTTP request matching the XSS signature | Nginx returned HTTP 200. EveBox showed **Possible XSS Attack** (SID `1000382`). |
-| Sequence B | The final request returned HTTP 404. EveBox showed **Sensitive Git Configuration Requested** (SID `1000393`) and the sequence completion alert (SID `1000401`). |
+| `GET /` | HTTP 200. No alert in EveBox; the request appears only as an HTTP event. |
+| `GET /?id=1%20UNION%20SELECT%201` | Nginx returned HTTP 404. EveBox showed **Possible SQL Injection** (SID `1000381`). |
+| `GET /?q=%3Cscript%3Ealert(1)%3C/script%3E` | HTTP 200. EveBox showed **Possible XSS Attack** (SID `1000382`). |
+| `GET /?file=/etc/passwd` | HTTP 200. EveBox showed **Possible Local File Inclusion** (SID `1000385`). |
+
+A server response and a Suricata alert are separate observations: the IDS detects the attempt whether or not the attack succeeds.
+
+## Detection rules
+
+All rules target `192.168.122.250`. HTTP rules use `flow:established,to_server`.
+
+| SID | Alert | What Suricata checks |
+| --- | --- | --- |
+| 1000380 | ICMP Ping Detected | ICMP echo request |
+| 1000381 | Possible SQL Injection | `UNION SELECT` in the normalized URI |
+| 1000382 | Possible XSS Attack | `<script` in the normalized URI |
+| 1000383 | Possible Directory Traversal | `../` in the raw URI |
+| 1000384 | Possible Command Injection | `;whoami` in the URI |
+| 1000385 | Possible Local File Inclusion | `/etc/passwd` in the URI |
+| 1000389 | Possible SQL Injection in Request Body | `UNION ... SELECT` in the request body |
+| 1000390 | Possible XSS in Request Body | `<script` or `%3cscript` in the request body |
+| 1000391 | Possible Encoded Directory Traversal | `%2e%2e%2f` in the raw URI |
+| 1000392 | Sensitive Environment File Requested | Request for `/.env` |
 
 ## Reading the results
 
 | Evidence | What it tells you |
 | --- | --- |
-| `eve.json` | Structured event records, including alert details when configured. |
-| EveBox | A dashboard view of the ingested events for comparing timestamps and signatures. |
+| EveBox Inbox | Alerts with message, SID, source and destination. |
+| EveBox Events | Non-alert HTTP and flow records, e.g. the baseline request. |
+| `eve.json` flow records | `pkts_toserver` and `pkts_toclient` both above zero confirm symmetric routing; `"alerted": true` shows a rule matched. |
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| [local.rules](local.rules) | Custom Suricata signatures, kept at the repository root. |
-| [site/index.html](site/index.html) | Homepage served by the lab web server. |
-| [docs/demo.md](docs/demo.md) | Current rehearsal and presentation checklist. |
-| [.gitignore](.gitignore) | Excludes the local logs directory, `*.log` files, and editor and macOS metadata. |
-
-## Detection rules
-
-| Example alert | SID | What Suricata checks |
-| --- | --- | --- |
-| Possible SQL Injection | `1000381` | A SQL-related pattern in the HTTP request URI. |
-| Possible XSS Attack | `1000382` | A script-related pattern in the HTTP request URI. |
-| ICMP Ping Detected | `1000380` | ICMP echo request traffic. |
-
-The file contains 16 rules, including HTTP URI and request-body checks, ICMP detection, and two stateful sequences. The sequence rules use Suricata’s `xbits` to remember earlier activity. Sequence B’s first stage (SID `1000400`) sets that state with `noalert`.
-
-See [local.rules](local.rules) for the full rule set. A matching signature identifies traffic for review. Confirming its impact requires examining the server response and other evidence. Detection also depends on which traffic reaches the capture interface.
+| [local.rules](local.rules) | Our 10 Suricata signatures. |
+| [docs/demo.md](docs/demo.md) | Rehearsal and presentation checklist. |
+| [.gitignore](.gitignore) | Excludes logs, `*.log` files, and editor and macOS metadata. |
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| The homepage fails to load | Confirm the server is running and the client uses the right IP address and HTTP port. |
-| The server responds but the expected alert is missing | Confirm the sensor sees the request and that it loaded the rule with the expected SID. Check the rule destination against the actual server address. |
-| The alert is in the sensor log but missing in EveBox | Check the EVE log input configured for EveBox and the dashboard's time filter. |
+| Homepage fails to load | Nginx is running on the target, and Kali uses `192.168.122.250:80`. |
+| Request works but no alert | Run `traceroute 192.168.122.250` from Kali: the sensor must be hop 1. Confirm `suricata -T` loads `local.rules` with no failed rules. |
+| Flow records show `pkts_toclient: 0` | Return traffic bypasses the sensor: check the target's route to `192.168.122.12`. |
+| Traversal rule doesn't fire | Use `curl --path-as-is`, otherwise curl removes `../` before sending. |
+| Nothing appears when using a `100.x` address | That's Tailscale, which bypasses the sensor. Always attack `192.168.122.250`. |
+| Alert in `eve.json` but not in EveBox | Check EveBox's input path and its time filter. |
 
 ## Project presentation
 
