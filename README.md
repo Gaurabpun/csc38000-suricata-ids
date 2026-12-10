@@ -121,7 +121,7 @@ ET rules may raise extra alerts alongside ours; our SIDs start with `1000`, ET's
 | Test case | Observed result |
 | --- | --- |
 | `GET /` | HTTP 200. No alert in EveBox; the request appears only as an HTTP event. |
-| `GET /?id=1%20UNION%20SELECT%201` | Nginx returned HTTP 404. EveBox showed **Possible SQL Injection** (SID `1000381`). |
+| `GET /?id=1%20UNION%20SELECT%201` | HTTP 200. EveBox showed **Possible SQL Injection** (SID `1000381`). |
 | `GET /?q=%3Cscript%3Ealert(1)%3C/script%3E` | HTTP 200. EveBox showed **Possible XSS Attack** (SID `1000382`). |
 | `GET /?file=/etc/passwd` | HTTP 200. EveBox showed **Possible Local File Inclusion** (SID `1000385`). |
 
@@ -156,7 +156,7 @@ All rules target `192.168.122.250`. HTTP rules use `flow:established,to_server`.
 
 | Path | Contents |
 | --- | --- |
-| [local.rules](local.rules) | Our 10 Suricata signatures. |
+| [local.rules](local.rules) | Our 11 Suricata signatures. |
 | [docs/demo.md](docs/demo.md) | Rehearsal and presentation checklist. |
 | [.gitignore](.gitignore) | Excludes logs, `*.log` files, and editor and macOS metadata. |
 
