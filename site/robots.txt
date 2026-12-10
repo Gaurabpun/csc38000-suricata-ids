@@ -1,0 +1,5 @@
+# Public web crawler rules for the Suricata IDS lab target server
+# Used to simulate reconnaissance requests like Nikto scanning
+User-agent: *
+Disallow: /admin/
+Disallow: /.git/
