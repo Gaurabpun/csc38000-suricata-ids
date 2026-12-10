@@ -31,22 +31,3 @@ alert http any any -> 192.168.122.250 any (msg:"Sensitive Environment File Reque
 # Sensitive Git Configuration Access
 alert http any any -> 192.168.122.250 any (msg:"Sensitive Git Configuration Requested"; flow:established,to_server; http.uri; pcre:"/^\/\.git\/config(?:\?|$)/"; sid:1000393; rev:1;)
 
-# =============================================
-# SEQUENTIAL SIGNATURE-BASED DETECTION
-# Stateful correlation using xbits
-# =============================================
-
-# Sequence A - Stage 1: ICMP Reconnaissance
-alert icmp any any -> 192.168.122.250 any (msg:"Sequence A Stage 1 Reconnaissance"; itype:8; xbits:set,csc380.recon,track ip_pair,expire 120; noalert; sid:1000397; rev:1;)
-
-# Sequence A - Stage 2: SQL Injection After Reconnaissance
-alert http any any -> 192.168.122.250 any (msg:"Sequence A Stage 2 SQL Injection After Reconnaissance"; flow:established,to_server; http.uri; content:"UNION SELECT"; nocase; xbits:isset,csc380.recon,track ip_pair; xbits:set,csc380.exploit,track ip_pair,expire 120; sid:1000398; rev:1;)
-
-# Sequence A - Stage 3: Sensitive File Request After SQL Injection
-alert http any any -> 192.168.122.250 any (msg:"Sequence A Complete - Reconnaissance SQLi and Sensitive File Request"; flow:established,to_server; http.uri; content:"/.env"; bsize:5; xbits:isset,csc380.exploit,track ip_pair; sid:1000399; rev:1;)
-
-# Sequence B - Stage 1: Web Scanner Reconnaissance
-alert http any any -> 192.168.122.250 any (msg:"Sequence B Stage 1 Web Scanner Reconnaissance"; flow:established,to_server; http.user_agent; content:"Nikto"; nocase; http.uri; content:"/robots.txt"; bsize:11; xbits:set,csc380.webrecon,track ip_pair,expire 120; noalert; sid:1000400; rev:1;)
-
-# Sequence B - Stage 2: Sensitive Repository Request
-alert http any any -> 192.168.122.250 any (msg:"Sequence B Complete - Web Scanner and Git Configuration Request"; flow:established,to_server; http.uri; content:"/.git/config"; bsize:12; xbits:isset,csc380.webrecon,track ip_pair; sid:1000401; rev:1;)
