@@ -53,7 +53,8 @@ sudo virsh autostart Target-Web
 | Target-Web (Ubuntu Server) | `192.168.122.250` | Nginx serves the web page on HTTP port 80.                          |
 
 - All three VMs share the libvirt `default` network (`192.168.122.0/24`), with DHCP reservations so their addresses never change.
-- Group members reach Kali and EveBox remotely through Tailscale. Tailscale is only for access; attack traffic always uses the `192.168.122.x` addresses.
+- Our team used Tailscale to reach VMs running on one member's machine. If you run all three VMs on your own host, you don't need it.
+- This lab runs entirely on your own machine; nothing here connects to the authors' servers.
 
 ```
 Kali (.12)  ⇄  Suricata sensor (.57)  ⇄  Target (.250)
@@ -359,7 +360,3 @@ sed -i 's/192\.168\.122\.250/YOUR_TARGET_IP/g' local.rules
 | Traversal rule doesn't fire                  | Use `curl --path-as-is`, otherwise curl removes `../` before sending.                                                                 |
 | Nothing appears when using a `100.x` address | That's Tailscale, which bypasses the sensor. Always attack `192.168.122.250`.                                                         |
 | Alert in `eve.json` but not in EveBox        | Check EveBox's input path and its time filter.                                                                                        |
-
-## Project presentation
-
-[CSC 38000 Group G final presentation](https://docs.google.com/presentation/d/1jX6EA32kF4djVq_BWv1ZcvbbwN2NDFwUrm0LvM6H_iA/edit)
