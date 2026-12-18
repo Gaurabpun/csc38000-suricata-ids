@@ -298,8 +298,7 @@ curl -s -g "http://$TARGET/%2e%2e%2f%2e%2e%2f" > /dev/null                   # 1
 curl -s -g "http://$TARGET/.env" > /dev/null                                 # 1000392
 ```
 
-### Results from the final presentation
-
+### Our results 
 | Test case                                   | Observed result                                                            |
 | ------------------------------------------- | -------------------------------------------------------------------------- |
 | `GET /`                                     | HTTP 200. No alert in EveBox; the request appears only as an HTTP event.   |
