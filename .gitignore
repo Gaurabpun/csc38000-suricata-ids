@@ -2,3 +2,17 @@
 *.log
 .DS_Store
 .idea/
+
+# Personal network configuration
+config/network.conf
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Environment variables / secrets
+.env
+.env.*
+
+# Temporary files
+*.tmp
