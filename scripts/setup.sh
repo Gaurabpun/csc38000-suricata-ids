@@ -80,6 +80,19 @@ if ! command -v suricata >/dev/null 2>&1; then
 fi
 
 # ============================================
+# Check default Suricata rules
+# ============================================
+
+DEFAULT_RULES="/var/lib/suricata/rules/suricata.rules"
+
+if [ ! -f "$DEFAULT_RULES" ]; then
+    echo "ERROR: Default Suricata rules are missing."
+    echo "Run the following command to install them:"
+    echo "sudo suricata-update"
+    exit 1
+fi
+
+# ============================================
 # Check original Suricata YAML
 # ============================================
 
