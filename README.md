@@ -23,6 +23,7 @@ This project builds a signature-based intrusion detection system with Suricata o
   - KVM host, sensor and target: Ubuntu 26.04.1 LTS (`resolute`)
   - Attacker: Kali GNU/Linux Rolling 2026.3
   - EveBox: 0.32.0 (rev 0ec10170)
+  - Nginx: 1.28.3 (Ubuntu)
 
 ### Host setup (one time)
 
