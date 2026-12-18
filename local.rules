@@ -27,7 +27,3 @@ alert http any any -> 192.168.122.250 any (msg:"Possible Encoded Directory Trave
 
 # Sensitive Environment File Access
 alert http any any -> 192.168.122.250 any (msg:"Sensitive Environment File Requested"; flow:established,to_server; http.uri; pcre:"/^\/\.env(?:\?|$)/"; sid:1000392; rev:1;)
-
-# Sensitive Git Configuration Access
-alert http any any -> 192.168.122.250 any (msg:"Sensitive Git Configuration Requested"; flow:established,to_server; http.uri; pcre:"/^\/\.git\/config(?:\?|$)/"; sid:1000393; rev:1;)
-
