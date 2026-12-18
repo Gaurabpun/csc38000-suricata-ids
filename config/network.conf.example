@@ -1,0 +1,26 @@
+# Suricata network configuration
+# Copy this file to network.conf and replace the values
+# with your own environment's settings.
+
+# Suricata monitoring interface
+INTERFACE="enp1s0"
+
+# Attacker VM IP
+ATTACKER_IP="192.168.122.12"
+
+# Suricata sensor VM IP
+SENSOR_IP="192.168.122.57"
+
+# Target web server IP
+WEB_SERVER="192.168.122.250"
+
+# Protected target network
+HOME_NET="192.168.122.250/32"
+
+# Network gateway
+GATEWAY="192.168.122.1"
+
+# Suricata configuration paths
+SURICATA_YAML="/etc/suricata/suricata.yaml"
+LOCAL_RULES="/var/lib/suricata/rules/local.rules"
+
